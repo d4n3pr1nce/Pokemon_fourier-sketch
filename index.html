@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fourier Line-Art Studio</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <h1>Fourier Line-Art Studio</h1>
+          <p class="subtitle">
+            Full line-art Canny extraction &amp; single-chain complex epicycles
+          </p>
+        </div>
+
+        <nav class="mode-switcher" aria-label="Application mode">
+          <button
+            id="mode-game-btn"
+            class="mode-btn"
+            type="button"
+            aria-pressed="false"
+          >
+            Pokémon Game
+          </button>
+          <button
+            id="mode-upload-btn"
+            class="mode-btn active"
+            type="button"
+            aria-pressed="true"
+          >
+            Upload Image
+          </button>
+        </nav>
+      </header>
+
+      <main class="workspace">
+        <section class="stage-column">
+          <section class="canvas-panel" aria-label="Epicycle animation canvas">
+            <canvas id="epicycle-canvas"></canvas>
+
+            <div class="zoom-toolbar" role="toolbar" aria-label="Canvas zoom controls">
+              <button
+                id="zoom-out-btn"
+                class="zoom-btn"
+                type="button"
+                title="Zoom out"
+                aria-label="Zoom out"
+              >
+                −
+              </button>
+              <button
+                id="zoom-reset-btn"
+                class="zoom-btn zoom-readout"
+                type="button"
+                title="Reset zoom and pan (double-click canvas)"
+                aria-label="Reset zoom to 100%"
+              >
+                100%
+              </button>
+              <button
+                id="zoom-in-btn"
+                class="zoom-btn"
+                type="button"
+                title="Zoom in"
+                aria-label="Zoom in"
+              >
+                +
+              </button>
+              <button
+                id="follow-tip-btn"
+                class="zoom-btn follow-btn"
+                type="button"
+                aria-pressed="false"
+                title="Track the rotating epicycle tip"
+              >
+                Follow Tip
+              </button>
+            </div>
+
+            <div id="status-banner" class="status-banner" role="status">
+              <div id="status-spinner" class="spinner banner-spinner hidden" aria-hidden="true"></div>
+              <strong id="status-title">Drop a PNG, JPG, or WebP to begin</strong>
+              <p id="status-detail">
+                Pick a preset, tune Canny Low/High thresholds, then click
+                Re-process Edges.
+              </p>
+            </div>
+
+            <div class="canvas-legend">
+              <span><i class="swatch swatch-ink"></i>Active Trace</span>
+              <span><i class="swatch swatch-preview"></i>Full K Curve</span>
+              <span><i class="swatch swatch-jump"></i>Pen-Up Bridge</span>
+              <span><i class="swatch swatch-edge"></i>Edge Map</span>
+            </div>
+          </section>
+
+          <div class="stats-strip" aria-label="Pipeline statistics">
+            <div class="stat-card">
+              <span class="stat-label">Strokes</span>
+              <strong id="stat-strokes">—</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Jump %</span>
+              <strong id="stat-jump">—</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Points (N)</span>
+              <strong id="stat-points">—</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">DFT Time</span>
+              <strong id="stat-dft-ms">—</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Active K</span>
+              <strong id="stat-k">—</strong>
+            </div>
+          </div>
+        </section>
+
+        <aside class="controls-panel" aria-label="Studio controls">
+          <div id="upload-controls">
+            <div class="panel-section">
+              <h2>1. Source Image</h2>
+              <label id="drop-zone" class="drop-zone" for="image-input">
+                <input
+                  id="image-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                />
+                <span class="drop-title">Drop PNG / JPG / WebP here</span>
+                <span id="file-label" class="drop-subtitle"
+                  >or click to browse a local file</span
+                >
+              </label>
+
+              <fieldset class="preset-group">
+                <legend class="preset-legend">Processing Preset</legend>
+                <label class="preset-card">
+                  <input
+                    type="radio"
+                    name="upload-preset"
+                    value="line-art"
+                    checked
+                  />
+                  <span>
+                    <strong>Line Art / Logo / Clean Background</strong>
+                    <small>Runs straight through Canny edge detection.</small>
+                  </span>
+                </label>
+                <label class="preset-card">
+                  <input
+                    type="radio"
+                    name="upload-preset"
+                    value="photo"
+                  />
+                  <span>
+                    <strong>Photo (Isolate Main Subject First)</strong>
+                    <small>Lazy background remover hook + #FFFFFF composite.</small>
+                  </span>
+                </label>
+              </fieldset>
+
+              <p
+                id="upload-notice"
+                class="upload-notice hidden"
+                role="status"
+              ></p>
+            </div>
+
+            <div class="panel-section">
+              <h2>2. Edge Thresholds</h2>
+
+              <div class="control-group">
+                <div class="control-label-row">
+                  <label for="low-threshold-slider">Canny Low</label>
+                  <output id="low-threshold-value" for="low-threshold-slider"
+                    >40</output
+                  >
+                </div>
+                <input
+                  id="low-threshold-slider"
+                  type="range"
+                  min="0"
+                  max="400"
+                  step="5"
+                  value="40"
+                />
+              </div>
+
+              <div class="control-group">
+                <div class="control-label-row">
+                  <label for="high-threshold-slider">Canny High</label>
+                  <output id="high-threshold-value" for="high-threshold-slider"
+                    >100</output
+                  >
+                </div>
+                <input
+                  id="high-threshold-slider"
+                  type="range"
+                  min="0"
+                  max="400"
+                  step="5"
+                  value="100"
+                />
+              </div>
+
+              <button id="draw-btn" class="primary-btn btn-with-spinner" type="button" disabled>
+                <span class="spinner btn-spinner hidden" aria-hidden="true"></span>
+                <span class="btn-label">Re-process Edges</span>
+              </button>
+
+              <label id="show-source-compare-row" class="toggle-row disabled" for="show-source-compare">
+                <input id="show-source-compare" type="checkbox" disabled />
+                <span>Show Source / Reveal Comparison</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="game-controls" class="hidden">
+            <div class="panel-section">
+              <div class="section-header-row">
+                <h2>1. Regions</h2>
+                <button
+                  id="select-all-regions-btn"
+                  class="link-btn"
+                  type="button"
+                >
+                  All
+                </button>
+              </div>
+              <div
+                id="region-list"
+                class="region-grid"
+                aria-label="Pokémon region filters"
+              ></div>
+              <button id="start-game-btn" class="primary-btn btn-with-spinner" type="button">
+                <span class="spinner btn-spinner hidden" aria-hidden="true"></span>
+                <span class="btn-label">New Pokémon</span>
+              </button>
+            </div>
+
+            <div class="panel-section">
+              <h2>2. Guess</h2>
+              <div
+                id="game-status-label"
+                class="game-status-pill"
+                role="status"
+              >
+                Press New Pokémon to start
+              </div>
+
+              <form id="guess-form" class="guess-form" autocomplete="off">
+                <div class="autocomplete-wrap">
+                  <input
+                    id="guess-input"
+                    class="text-input"
+                    type="text"
+                    placeholder="Type Pokémon name..."
+                    aria-label="Guess Pokémon name"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="autocomplete-list"
+                    disabled
+                  />
+                  <ul
+                    id="autocomplete-list"
+                    class="autocomplete-list hidden"
+                    role="listbox"
+                    aria-label="Pokémon name suggestions"
+                  ></ul>
+                </div>
+
+                <p
+                  id="guess-feedback"
+                  class="guess-feedback hidden"
+                  role="alert"
+                ></p>
+
+                <div class="guess-actions">
+                  <button
+                    id="guess-submit-btn"
+                    class="primary-btn"
+                    type="submit"
+                    disabled
+                  >
+                    Guess
+                  </button>
+                  <button
+                    id="give-up-btn"
+                    class="secondary-btn"
+                    type="button"
+                    disabled
+                  >
+                    Give Up
+                  </button>
+                </div>
+              </form>
+
+              <ul
+                id="wrong-guesses"
+                class="wrong-guess-list"
+                aria-label="Wrong guesses"
+              ></ul>
+
+              <div id="reveal-card" class="reveal-card hidden">
+                <div class="reveal-row">
+                  <img id="reveal-img" class="reveal-img" />
+                  <div class="reveal-meta">
+                    <span id="reveal-outcome" class="reveal-outcome"></span>
+                    <strong id="reveal-name"></strong>
+                    <span id="reveal-id" class="reveal-id"></span>
+                  </div>
+                </div>
+                <button
+                  id="play-again-btn"
+                  class="primary-btn play-again-btn"
+                  type="button"
+                >
+                  Play Again
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-section panel-divider">
+            <h2>3. Epicycles</h2>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="k-slider">Coefficients (K)</label>
+                <output id="k-value" for="k-slider">0 / 0</output>
+              </div>
+              <input
+                id="k-slider"
+                type="range"
+                min="1"
+                max="1024"
+                step="1"
+                value="280"
+                disabled
+              />
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="speed-slider">Speed</label>
+                <output id="speed-value" for="speed-slider">0.8×</output>
+              </div>
+              <input
+                id="speed-slider"
+                type="range"
+                min="0.1"
+                max="3.0"
+                step="0.1"
+                value="0.8"
+              />
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-row" for="show-epicycles">
+                <input id="show-epicycles" type="checkbox" checked />
+                <span>Show Epicycles</span>
+              </label>
+
+              <label class="toggle-row" for="show-edge-map">
+                <input id="show-edge-map" type="checkbox" />
+                <span>Show Edge Map</span>
+              </label>
+
+              <label class="toggle-row" for="hide-pen-up">
+                <input id="hide-pen-up" type="checkbox" checked />
+                <span>Hide Pen-Up Jumps</span>
+              </label>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
